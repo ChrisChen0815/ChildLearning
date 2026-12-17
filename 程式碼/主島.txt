@@ -1,0 +1,106 @@
+// 建立精緻主島嶼地形與波光粼粼動態水面
+  createIslandAndSparklingWater(scene) {
+    const envGroup = new THREE.Group();
+
+    // 1. 波光粼粼的動態海洋 (高細分平面 + 清漆高光物理材質)
+    const waterGeo = new THREE.PlaneGeometry(160, 160, 96, 96);
+    waterGeo.rotateX(-Math.PI / 2);
+
+    // 儲存原始頂點位置供即時波浪運算
+    const posAttr = waterGeo.attributes.position;
+    const baseVertices = new Float32Array(posAttr.array.length);
+    baseVertices.set(posAttr.array);
+    waterGeo.userData.baseVertices = baseVertices;
+
+    const waterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x00a8ff,
+      emissive: 0x004e7c,
+      emissiveIntensity: 0.25,
+      roughness: 0.12,       // 低粗糙度產生太陽反射波光
+      metalness: 0.1,
+      clearcoat: 1.0,        // 水面鏡面高光層
+      clearcoatRoughness: 0.08,
+      transparent: true,
+      opacity: 0.88
+    });
+
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.y = -0.35;
+    waterMesh.receiveShadow = true;
+    envGroup.add(waterMesh);
+
+    // 2. 浮空島嶼多層次地形 (岩壁底座 -> 細白沙灘 -> 翠綠草坡)
+    // 底部倒錐形浮空岩石
+    const cliffMat = new THREE.MeshStandardMaterial({ color: 0x8395a7, roughness: 0.9 });
+    const cliff = new THREE.Mesh(new THREE.ConeGeometry(24, 14, 32), cliffMat);
+    cliff.rotation.x = Math.PI;
+    cliff.position.y = -7.2;
+    envGroup.add(cliff);
+
+    // 環島溫暖金黃沙灘圈
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xffeaa7, roughness: 0.85 });
+    const beach = new THREE.Mesh(new THREE.CylinderGeometry(23.5, 24.5, 0.7, 48), sandMat);
+    beach.position.y = -0.15;
+    beach.receiveShadow = true;
+    envGroup.add(beach);
+
+    // 主草地草坪 (帶微起伏丘陵感)
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x55efc4, roughness: 0.78 });
+    const mainGrass = new THREE.Mesh(new THREE.CylinderGeometry(21.5, 22.8, 0.9, 48), grassMat);
+    mainGrass.position.y = 0.25;
+    mainGrass.receiveShadow = true;
+    envGroup.add(mainGrass);
+
+    // 丘陵高地 (放置樂園設施或城堡)
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x00b894, roughness: 0.75 });
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
+    hill.scale.set(1.2, 0.28, 1.0);
+    hill.position.set(-7, 0.5, -6);
+    hill.receiveShadow = true;
+    envGroup.add(hill);
+
+    // 3. 鵝卵石彎曲小徑與岸邊礁石
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xdfe6e9, roughness: 0.65 });
+    for (let i = 0; i < 18; i++) {
+      const t = i / 17;
+      const angle = t * Math.PI * 1.2 - 0.5;
+      const radius = 5 + t * 12;
+      const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 0.14, 16), stoneMat);
+      stone.position.set(Math.cos(angle) * radius, 0.72, Math.sin(angle) * radius);
+      stone.receiveShadow = true;
+      envGroup.add(stone);
+    }
+
+    // 岸邊白色浪花環 (Foam Ring)
+    const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
+    const foamRing = new THREE.Mesh(new THREE.RingGeometry(23.8, 24.7, 64), foamMat);
+    foamRing.rotation.x = -Math.PI / 2;
+    foamRing.position.y = -0.32;
+    envGroup.add(foamRing);
+
+    scene.add(envGroup);
+
+    // 回傳每幀更新動畫函式 (在 requestAnimationFrame 中呼叫 updateWater(time))
+    return {
+      envGroup,
+      updateWater: (time) => {
+        const positions = waterGeo.attributes.position;
+        const base = waterGeo.userData.baseVertices;
+        for (let i = 0; i < positions.count; i++) {
+          const ix = i * 3;
+          const x = base[ix];
+          const z = base[ix + 2];
+          // 雙重正弦波交織產生自然閃耀波紋
+          const wave1 = Math.sin(x * 0.25 + time * 2.2) * 0.12;
+          const wave2 = Math.cos(z * 0.3 + time * 1.8) * 0.1;
+          positions.array[ix + 1] = wave1 + wave2;
+        }
+        positions.needsUpdate = true;
+        waterGeo.computeVertexNormals(); // 即時重算法線，讓太陽反光隨波浪閃爍！
+
+        // 浪花呼吸縮放
+        const pulse = 1 + Math.sin(time * 2.5) * 0.015;
+        foamRing.scale.set(pulse, pulse, 1);
+      }
+    };
+  }

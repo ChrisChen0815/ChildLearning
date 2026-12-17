@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>奇幻星際幼幼學園 3D - 咕嘎的樂園大冒險</title>
+  <link rel="icon" type="image/png" href="assets/img/guga_head.png">
+  <meta name="description" content="專為大班幼童量身打造的 3D 遊戲學習系統與奇幻遊樂園，由企鵝萌妹咕嘎陪伴學習國語注音、英語筆順、簡易數學、自然科學！">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="app-container">
+    <!-- 1. 頂部童話導航列 -->
+    <header class="main-header">
+      <div class="header-left">
+        <span class="app-logo-badge">
+          <img src="assets/img/guga_head.png" alt="咕嘎" class="header-guga-icon">
+        </span>
+        <div class="app-title-group">
+          <h1>奇幻幼幼學園 3D</h1>
+          <span class="current-sub-indicator" id="current-subject-title">魔法學習主島</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <!-- 金幣與星星收集器 -->
+        <div class="coin-counter-pill" title="我的金幣庫存">
+          <span class="coin-icon">🪙</span>
+          <span id="top-coin-count">80</span>
+        </div>
+
+        <div class="star-counter-pill" title="收集的金色星星">
+          <span class="star-icon">⭐</span>
+          <span id="top-star-count">0</span>
+        </div>
+
+        <!-- 核心功能按鈕 -->
+        <button class="kid-btn kid-btn-nav" id="btn-nav-home" title="回到咕嘎的樹屋小島 (鍵盤 WASD 移動咕嘎)">
+          🏡 咕嘎樹屋
+        </button>
+
+        <button class="kid-btn kid-btn-nav kid-btn-highlight" id="btn-nav-map" title="打開航海羅盤圖，搭乘小企鵝木舟出海探險各大島嶼">
+          ⛵ 航海圖
+        </button>
+
+        <button class="kid-btn kid-btn-nav" id="btn-nav-park" title="前往星光遊樂園島，原地搭乘摩天輪、雲霄飛車、碰碰車、海盜船">
+          🎡 遊樂園
+        </button>
+
+        <button class="kid-btn kid-btn-nav" id="btn-nav-closet" title="咕嘎更衣室：換裝企鵝布偶裝與趣味頭飾">
+          👗 咕嘎衣櫥
+        </button>
+
+        <button class="kid-btn kid-btn-nav" id="btn-nav-wheel" title="每日登入簽到抽大獎">
+          🎁 每日簽到
+        </button>
+
+        <button class="kid-btn kid-btn-nav" id="btn-nav-audio" title="音樂、音效與無障礙語音設定">
+          🎛️ 音量音效
+        </button>
+
+        <button class="kid-btn kid-btn-nav" id="btn-nav-trophy" title="我的榮譽樹屋與動態貼紙簿">
+          🏆 榮譽樹屋
+        </button>
+
+        <button class="kid-btn kid-btn-nav" id="btn-nav-guide" title="國立編譯館/教育部大班課綱教學指引">
+          📖 課綱指引
+        </button>
+
+        <button class="kid-btn kid-btn-nav" id="btn-nav-fullscreen" title="全螢幕切換">
+          ⛶ 全螢幕
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. 全螢幕 3D WebGL 樂園場景 -->
+    <div id="canvas3d-container"></div>
+
+    <!-- 3. 主島/島嶼 3D UI 覆蓋層 -->
+    <div id="hub-overlay">
+      <!-- 咕嘎迎賓小膠囊 (置頂輕量化，不擋 3D 視野) -->
+      <div class="hub-welcome-banner">
+        <img src="assets/img/guga_head.png" alt="咕嘎" class="guga-banner-avatar">
+        <div class="banner-text-box">
+          <h2 id="banner-welcome-title">咕嘎！歡迎來到咕嘎樹屋小島！</h2>
+          <p id="banner-welcome-desc">按 <strong>WASD / 方向鍵</strong> 漫遊，點擊碼頭小船或 <strong>⛵ 航海圖</strong> 出海探險！</p>
+        </div>
+      </div>
+
+      <!-- 左上角可摺疊抽屜：咕嘎島嶼活動選單 (預設收合為精緻圓形頭像膠囊，絕不遮擋下方學科按鈕與 3D 視野) -->
+      <div id="island-floating-card" class="island-floating-card collapsed">
+        <div class="floating-card-header" id="island-floating-header" title="點擊展開／收合咕嘎島嶼活動選單">
+          <img src="assets/img/guga_head.png" alt="咕嘎選單" class="floating-guga-avatar">
+          <span id="floating-island-title" class="floating-card-title">🏡 樹屋小島活動</span>
+          <button class="floating-toggle-btn" id="btn-toggle-island-card" title="展開／收合活動列表">▾</button>
+        </div>
+        <div class="floating-subitems-list" id="island-subitems-list">
+          <!-- 動態載入子項目按鈕 -->
+        </div>
+      </div>
+
+      <!-- 四大科目傳送門快捷按鈕 -->
+      <div class="hub-portals-quickbar">
+        <div class="hub-quick-portal-btn portal-btn-zhuyin" data-portal="zhuyin" title="搭小船前往國語注音王國島">
+          <span class="p-icon">🔤</span>
+          <div class="p-text-col">
+            <span class="p-title">國語注音王國</span>
+            <span class="p-desc">37符號・聲調・火車拼音</span>
+          </div>
+        </div>
+
+        <div class="hub-quick-portal-btn portal-btn-english" data-portal="english" title="搭小船前往英語星光學院島">
+          <span class="p-icon">✏️</span>
+          <div class="p-text-col">
+            <span class="p-title">英語星光學院</span>
+            <span class="p-desc">A-Z・魔法筆順・Phonics</span>
+          </div>
+        </div>
+
+        <div class="hub-quick-portal-btn portal-btn-math" data-portal="math" title="搭小船前往數學探險農場島">
+          <span class="p-icon">🔢</span>
+          <div class="p-text-col">
+            <span class="p-title">數學探險農場</span>
+            <span class="p-desc">實物數數・加減法・3D幾何</span>
+          </div>
+        </div>
+
+        <div class="hub-quick-portal-btn portal-btn-science" data-portal="science" title="搭小船前往自然奇妙星球島">
+          <span class="p-icon">🔬</span>
+          <div class="p-text-col">
+            <span class="p-title">自然奇妙星球</span>
+            <span class="p-desc">3D動物生態・四季天候・種子</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 碼頭互動提示框 -->
+    <div id="dock-prompt" class="hidden">
+      <button class="kid-btn kid-btn-action dock-action-btn" id="btn-dock-sail" title="點擊或按空白鍵展開航海圖">
+        ⛵ 抵達碼頭！搭乘小船出海 (Space)
+      </button>
+    </div>
+
+    <!-- 航海航行 HUD 覆蓋層 -->
+    <div id="sailing-hud" class="hidden">
+      <div class="sailing-hud-card">
+        <div class="sailing-info-row">
+          <span class="sailing-boat-icon">⛵</span>
+          <div class="sailing-text-group">
+            <span class="sailing-status-tag">星海航行中...</span>
+            <h2 id="sailing-target-name">正在航向：國語注音王國島</h2>
+          </div>
+        </div>
+        <button class="kid-btn kid-btn-warning" id="btn-skip-sailing" title="點擊立即抵達碼頭靠岸">
+          ⏩ 立即靠岸
+        </button>
+      </div>
+    </div>
+
+    <!-- 遊樂園島原地輕量半透明登車氣泡 (不開全螢幕彈窗、不遮擋 3D 實景) -->
+    <div id="ride-boarding-bubble" class="ride-boarding-bubble hidden"></div>
+
+    <!-- 4. 遊樂設施原地搭乘輕量懸浮 HUD 覆蓋層 -->
+    <div id="ride-hud-overlay" class="hidden">
+      <div class="ride-hud-top-bar">
+        <span class="ride-hud-title" id="ride-current-name">🎡 夢幻摩天輪</span>
+        <div class="ride-hud-actions">
+          <button class="kid-btn kid-btn-nav" id="btn-ride-cam-switch">
+            🎥 切換第一人稱視角 (V)
+          </button>
+          <button class="kid-btn kid-btn-warning" id="btn-exit-ride">
+            🚪 離開設施
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 科目學習沉浸視圖覆蓋層 -->
+    <div id="subject-overlay" class="hidden">
+      <div id="subject-content-box">
+        <!-- 動態渲染科目學習內容 -->
+      </div>
+    </div>
+
+    <!-- 6. 咕嘎伴學小精靈 (Floating Companion Widget) -->
+    <div id="guga-companion-widget" title="點點咕嘎聽打氣與提示！">
+      <div id="guga-bubble-msg" class="guga-speech-bubble">咕嘎！加油喔！✨</div>
+      <img src="assets/img/guga_front.png" alt="咕嘎伴學小精靈" class="guga-companion-img">
+    </div>
+  </div>
+
+  <!-- 本地 3D 引擎、GLTF 載入器、RoomEnvironment 棚拍環境與特效庫 -->
+  <script src="assets/js/three.min.js"></script>
+  <script src="assets/js/OrbitControls.js"></script>
+  <script src="assets/js/GLTFLoader.js"></script>
+  <script src="assets/js/RoomEnvironment.js"></script>
+  <script src="assets/js/confetti.min.js"></script>
+
+  <!-- 課綱教育、群島資料庫與離線 file:/// 模式專用 GLB 封裝 (GitHub Pages https 線上開啟時直接高速載入二進位 .glb) -->
+  <script src="assets/data/island_data.js"></script>
+  <script>
+    if (window.location && window.location.protocol === 'file:') {
+      document.write('<script src="assets/data/guga_glb_b64.js"><\/script>');
+      document.write('<script src="assets/data/rides_glb_b64.js"><\/script>');
+    }
+  </script>
+  <script src="assets/data/zhuyin_data.js"></script>
+  <script src="assets/data/english_data.js"></script>
+  <script src="assets/data/math_data.js"></script>
+  <script src="assets/data/science_data.js"></script>
+  <script src="assets/data/guga_assets.js"></script>
+
+  <!-- 互動引擎與子系統 -->
+  <script src="js/audio.js"></script>
+  <script src="js/stroke_engine.js"></script>
+  <script src="js/scene3d.js"></script>
+  <script src="js/reward_system.js"></script>
+
+  <!-- 四大教學模組 -->
+  <script src="js/module_zhuyin.js"></script>
+  <script src="js/module_english.js"></script>
+  <script src="js/module_math.js"></script>
+  <script src="js/module_science.js"></script>
+
+  <!-- 主應用控管腳本 -->
+  <script src="js/app.js"></script>
+</body>
+</html>

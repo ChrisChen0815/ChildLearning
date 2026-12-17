@@ -1,0 +1,12 @@
+# 測試與預覽截圖
+demo_*.png
+
+# Python 暫存與測試工具
+__pycache__/
+*.pyc
+tools/
+
+# 舊版未使用的備份模型
+3dmodel/GUGA_Chibi_Character.glb
+assets/models/guga.glb
+assets/models/roller_coaster.glb

@@ -1,0 +1,228 @@
+// 輔助函式：繪製咕嘎可愛動態臉部貼圖 (含漸層大眼、腮紅與微笑)
+  createGugaFaceTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+
+    // 粉嫩膚色底色
+    ctx.fillStyle = '#FFE4D6';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // 繪製水汪汪漸層大眼睛 (左右各一)
+    const drawEye = (cx, cy) => {
+      // 眼眶陰影與虹膜漸層
+      const grad = ctx.createLinearGradient(cx, cy - 18, cx, cy + 18);
+      grad.addColorStop(0, '#2C3A47');
+      grad.addColorStop(0.6, '#4B6584');
+      grad.addColorStop(1, '#778CA3');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 15, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 眼底高光與星光亮點
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(cx - 5, cy - 7, 5.5, 0, Math.PI * 2);
+      ctx.arc(cx + 5, cy + 6, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    drawEye(88, 132);
+    drawEye(168, 132);
+
+    // 粉紅腮紅
+    ctx.fillStyle = 'rgba(255, 118, 117, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(66, 152, 14, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(190, 152, 14, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 開心張嘴小微笑
+    ctx.fillStyle = '#E17055';
+    ctx.beginPath();
+    ctx.arc(128, 158, 11, 0, Math.PI, false);
+    ctx.fill();
+    ctx.fillStyle = '#FF7675';
+    ctx.beginPath();
+    ctx.arc(128, 163, 7, 0, Math.PI, true);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // 建立高精細度「咕嘎 (Guga)」3D 主角模型
+  createGugaCharacter(x = 0, y = 0, z = 0) {
+    const gugaGroup = new THREE.Group();
+    gugaGroup.position.set(x, y, z);
+
+    // 公仔絲絨消光材質
+    const suitMat = new THREE.MeshStandardMaterial({
+      color: 0x2d3436,
+      roughness: 0.55,
+      metalness: 0.08
+    });
+    const bellyMat = new THREE.MeshStandardMaterial({
+      color: 0xfdfdfd,
+      roughness: 0.65
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: 0x3b302f,
+      roughness: 0.45
+    });
+    const beakFootMat = new THREE.MeshStandardMaterial({
+      color: 0xfdcb6e,
+      roughness: 0.35
+    });
+    const collarMetalMat = new THREE.MeshStandardMaterial({
+      color: 0xb2bec3,
+      roughness: 0.25,
+      metalness: 0.85
+    });
+
+    // 1. 圓潤企鵝身體 + 雪白肚皮
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 32, 32), suitMat);
+    body.scale.set(0.95, 1.15, 0.9);
+    body.position.y = 1.05;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    gugaGroup.add(body);
+
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 32), bellyMat);
+    belly.scale.set(0.85, 1.05, 0.45);
+    belly.position.set(0, 1.02, 0.45);
+    gugaGroup.add(belly);
+
+    // 背後小企鵝尾巴
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 24), suitMat);
+    tail.position.set(0, 0.55, -0.68);
+    tail.rotation.x = -1.05;
+    tail.castShadow = true;
+    gugaGroup.add(tail);
+
+    // 2. 企鵝兜帽與少女頭部
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 2.15, 0);
+
+    // 企鵝連身帽外殼 (開口朝前)
+    const hood = new THREE.Mesh(
+      new THREE.SphereGeometry(0.76, 32, 32, 0, Math.PI * 2, 0, Math.PI * 0.85),
+      suitMat
+    );
+    hood.rotation.x = -0.25;
+    hood.castShadow = true;
+    headGroup.add(hood);
+
+    // 頭部臉蛋 (套用表情貼圖)
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: this.createGugaFaceTexture(),
+      roughness: 0.5
+    });
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 32), faceMat);
+    face.position.set(0, -0.05, 0.14);
+    face.rotation.y = -Math.PI / 2; // 讓貼圖正面朝向 Z+
+    headGroup.add(face);
+
+    // 齊瀏海與側邊短髮絲
+    const bangs = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.63, 0.64, 0.28, 32, 1, true, -Math.PI * 0.42, Math.PI * 0.84),
+      hairMat
+    );
+    bangs.position.set(0, 0.22, 0.14);
+    headGroup.add(bangs);
+
+    [-1, 1].forEach((side) => {
+      const sideHair = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.35, 8, 16), hairMat);
+      sideHair.position.set(side * 0.56, -0.1, 0.22);
+      sideHair.rotation.z = side * -0.12;
+      headGroup.add(sideHair);
+    });
+
+    // 右側銀色髮夾
+    const hairClip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), collarMetalMat);
+    hairClip.position.set(-0.42, 0.24, 0.64);
+    hairClip.rotation.z = 0.35;
+    headGroup.add(hairClip);
+
+    // 兜帽頂端：企鵝黃色小嘴巴與黑白大眼睛
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 20), beakFootMat);
+    beak.position.set(0, 0.52, 0.68);
+    beak.rotation.x = 1.25;
+    headGroup.add(beak);
+
+    [-1, 1].forEach((side) => {
+      const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), bellyMat);
+      eyeWhite.scale.set(1, 1, 0.4);
+      eyeWhite.position.set(side * 0.24, 0.62, 0.52);
+      eyeWhite.rotation.set(-0.4, side * 0.3, 0);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), suitMat);
+      pupil.position.set(0, 0, 0.09);
+      eyeWhite.add(pupil);
+      headGroup.add(eyeWhite);
+    });
+
+    gugaGroup.add(headGroup);
+
+    // 3. 科技金屬項圈 (含正面銀色扣環與背面紅燈模組)
+    const collarGroup = new THREE.Group();
+    collarGroup.position.set(0, 1.62, 0.04);
+
+    const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.065, 16, 36), collarMetalMat);
+    collarRing.rotation.x = Math.PI / 2;
+    collarGroup.add(collarRing);
+
+    // 正面銀色大扣環
+    const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 12, 24), collarMetalMat);
+    buckle.scale.set(0.8, 1.35, 1);
+    buckle.position.set(0.06, -0.06, 0.56);
+    buckle.rotation.z = -0.35;
+    collarGroup.add(buckle);
+
+    // 背面科技控制盒 + 紅色指示燈
+    const backBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.12), collarMetalMat);
+    backBox.position.set(0, 0, -0.56);
+    const redLed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.05, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0xff4757, emissive: 0xff4757, emissiveIntensity: 0.6 })
+    );
+    redLed.position.set(0.06, 0.02, -0.06);
+    backBox.add(redLed);
+    collarGroup.add(backBox);
+
+    gugaGroup.add(collarGroup);
+
+    // 4. 高舉歡呼的企鵝翅膀 (儲存參考供動畫擺動)
+    const leftWing = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.45, 12, 20), suitMat);
+    leftWing.position.set(-0.78, 1.35, 0.05);
+    leftWing.rotation.z = 0.85;
+    leftWing.castShadow = true;
+    gugaGroup.add(leftWing);
+
+    const rightWing = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.45, 12, 20), suitMat);
+    rightWing.position.set(0.78, 1.35, 0.05);
+    rightWing.rotation.z = -0.85;
+    rightWing.castShadow = true;
+    gugaGroup.add(rightWing);
+
+    // 5. 黃色三趾小腳丫
+    [-1, 1].forEach((side) => {
+      const footGroup = new THREE.Group();
+      footGroup.position.set(side * 0.28, 0.12, 0.15);
+      for (let t = -1; t <= 1; t++) {
+        const toe = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.16, 8, 12), beakFootMat);
+        toe.rotation.x = Math.PI / 2;
+        toe.rotation.z = t * -0.25;
+        toe.position.set(t * 0.08, 0, 0.08);
+        footGroup.add(toe);
+      }
+      gugaGroup.add(footGroup);
+    });
+
+    // 綁定動畫零件參照
+    gugaGroup.userData = { headGroup, leftWing, rightWing, body };
+    return gugaGroup;
+  }
