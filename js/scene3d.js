@@ -1549,8 +1549,8 @@ class Scene3D {
       islandGroup.add(foamMesh);
       this.foamRings.push(foamMesh);
 
-      // 4) 手繪童話草地無縫貼圖 (遊樂園大島自動提高平鋪密度至 12x12，維持細膩花草筆觸)
-      const repeatVal = (data.id === 'park') ? 12 : 6;
+      // 4) 手繪童話草地無縫貼圖 (大型島嶼自動提高平鋪密度，維持細膩花草筆觸)
+      const repeatVal = (data.id === 'park') ? 12 : (data.id === 'science' ? 8 : 6);
       const grassTex = ProceduralTextures.createFairytaleGrassTexture(repeatVal);
       const grassTint = (data.id === 'home')
         ? 0xffffff
@@ -1569,8 +1569,8 @@ class Scene3D {
       turfMesh.receiveShadow = true;
       islandGroup.add(turfMesh);
 
-      // 島嶼外緣微起伏草地小土坡 (避開島中央與主角初始站立區，讓咕嘎黃色小腳丫完整踩在草地上)
-      if (data.id !== 'park') {
+      // 島嶼外緣微起伏草地小土坡 (遊樂園島與動物園島保持平坦開闊，避免掩蓋設施與動物園模型底座)
+      if (data.id !== 'park' && data.id !== 'science') {
         for (let h = 0; h < 3; h++) {
           const ha = (h / 3) * Math.PI * 2 + 1.15;
           const hill = new THREE.Mesh(new THREE.SphereGeometry(R * 0.22, 20, 14), grassMat);
@@ -1638,6 +1638,20 @@ class Scene3D {
           islandGroup.add(st);
         }
       });
+      return;
+    }
+
+    if (data.id === 'science') {
+      // 動物園大島：只在北端碼頭到動物園入口之間鋪設短短迎賓石板步道，避免穿過 zoo.glb
+      for (let i = 0; i < 6; i++) {
+        const st = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.75, 0.86, 0.15, 12),
+          stoneMats[i % stoneMats.length]
+        );
+        st.position.set(0, 1.21, -24.5 + i * 1.45);
+        st.receiveShadow = true;
+        islandGroup.add(st);
+      }
       return;
     }
 
@@ -1961,7 +1975,10 @@ class Scene3D {
     const R = data.radius;
     const dockAngle = Math.atan2(data.dockPos.x - data.pos.x, data.dockPos.z - data.pos.z);
 
-    if (data.id === 'park') {
+    if (data.id === 'science') {
+      // 動物園島已內建豐富樹林與花卉，跳過隨機外置果樹避免穿模
+      return;
+    } else if (data.id === 'park') {
       // 擴建後的遊樂園大島外圍綠地配置 6 棵童話蘋果樹，完全避開東側巨型雲霄飛車與三座設施
       const parkTreeCorners = [
         { x: -30.5, z: -24.5, s: 1.05 },
@@ -2229,51 +2246,29 @@ class Scene3D {
       this.rotatingLandmarks.push({ mesh: bladesGrp, axis: 'z', speed: -1.15 });
 
     } else if (data.id === 'science') {
-      // 🔬 自然奇妙星球：水晶玻璃植物溫室穹頂
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0xf0f6ff, metalness: 0.45, roughness: 0.3 });
-      const glassMat = new THREE.MeshPhysicalMaterial({
-        color: 0x81ecec,
-        roughness: 0.1,
-        metalness: 0.05,
-        clearcoat: 1.0,
-        transparent: true,
-        opacity: 0.48
-      });
+      // 🦁 自然奇妙動物園島：直接載入 3dmodel/zoo.glb 完整 3D 動物園模型
+      const zooAnchor = new THREE.Group();
+      zooAnchor.name = 'ScienceIsland_Zoo';
+      zooAnchor.position.set(0, 1.28, 0.5);
+      // zoo.glb 原寸 40m×40m，縮放 0.88 約 35.2m×35.2m (半對角線 24.9m < 草坪半徑 27.5m)
+      zooAnchor.scale.setScalar(0.88);
+      hitGroup.add(zooAnchor);
 
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.2, 1.2, 24), frameMat);
-      base.position.set(0, 1.8, -2.0);
-      hitGroup.add(base);
-
-      const glassDome = new THREE.Mesh(new THREE.SphereGeometry(3.85, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), glassMat);
-      glassDome.position.set(0, 2.4, -2.0);
-      hitGroup.add(glassDome);
-
-      // 溫室骨幹肋條
-      for (let i = 0; i < 6; i++) {
-        const rib = new THREE.Mesh(new THREE.TorusGeometry(3.88, 0.08, 8, 32, Math.PI), frameMat);
-        rib.position.set(0, 2.4, -2.0);
-        rib.rotation.y = (i / 6) * Math.PI;
-        hitGroup.add(rib);
-      }
-
-      // 溫室內部的發光水晶樹
-      const innerTree = this.createFairyAppleTree(0.75);
-      innerTree.position.set(0, 2.2, -2.0);
-      hitGroup.add(innerTree);
-
-      // 自然奇妙星球 2.5D 剪紙動物好朋友 (企鵝、獅子、大象、長頸鹿、大熊貓)
-      const sciAnimals = [
-        { emoji: '🐧', col: '#4fc3f7', x: -5.8, z: 3.5 },
-        { emoji: '🦁', col: '#ffa502', x: 5.8, z: 3.2 },
-        { emoji: '🐘', col: '#70a1ff', x: -6.2, z: -2.8 },
-        { emoji: '🦒', col: '#ffd32a', x: 6.4, z: -2.4 },
-        { emoji: '🐼', col: '#2ed573', x: 0.0, z: 5.5 }
-      ];
-      sciAnimals.forEach((a) => {
-        const aTex = ProceduralTextures.createPaperCutoutTexture('animal', a.emoji, a.col);
-        const standee = this.createPaperCutoutStandee(aTex, 2.1, 2.1, { billboard: true });
-        standee.position.set(a.x, 1.24, a.z);
-        hitGroup.add(standee);
+      GLBModelLoader.load('3dmodel/zoo.glb', 'ZOO_GLB_B64', (gltf) => {
+        if (!gltf || !gltf.scene) return;
+        const zooScene = gltf.scene;
+        zooScene.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+            if (child.material && 'envMapIntensity' in child.material) {
+              child.material.envMapIntensity = (child.material.metalness > 0.3) ? 1.05 : 0.38;
+            }
+            child.userData = { portalId: data.id };
+            this.interactiveObjects.push(child);
+          }
+        });
+        zooAnchor.add(zooScene);
       });
 
     } else if (data.id === 'park') {
@@ -2287,6 +2282,8 @@ class Scene3D {
     const signStandee = this.createPaperCutoutStandee(signTex, 2.6, 2.6, { billboard: true });
     if (data.id === 'park') {
       signStandee.position.set(-4.8, 1.24, 33.5);
+    } else if (data.id === 'science') {
+      signStandee.position.set(4.6, 1.24, -21.5);
     } else {
       signStandee.position.set(4.3, 1.24, 3.2);
     }
@@ -2409,7 +2406,7 @@ class Scene3D {
     const dx = center.x - dock.x;
     const dz = center.z - dock.z;
     const len = Math.hypot(dx, dz) || 1;
-    const stepIn = target.id === 'park' ? 9.5 : 3.8;
+    const stepIn = target.id === 'park' ? 9.5 : (target.id === 'science' ? 7.2 : 3.8);
     this.guga.group.position.set(dock.x + (dx / len) * stepIn, 1.24, dock.z + (dz / len) * stepIn);
     this.boatGroup.position.set(dock.x, 0.1, dock.z);
 
@@ -2439,6 +2436,9 @@ class Scene3D {
     if (islandId === 'park') {
       this.controls.target.set(data.pos.x + 1.5, 6.2, data.pos.z - 2.0);
       this.camera.position.set(data.pos.x - 2.5, 34.5, data.pos.z + 58.0);
+    } else if (islandId === 'science') {
+      this.controls.target.set(data.pos.x, 2.6, data.pos.z);
+      this.camera.position.set(data.pos.x - 2.0, 26.5, data.pos.z + 44.0);
     } else {
       this.controls.target.set(data.pos.x, 2.6, data.pos.z);
       this.camera.position.set(data.pos.x, 14.5, data.pos.z + 23.5);

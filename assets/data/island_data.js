@@ -88,18 +88,18 @@ window.ISLANDS_DATA = {
     ]
   },
 
-  // 5. 自然奇妙星球大島
+  // 5. 自然奇妙星球大島 (3D 奇幻動物園大島 - zoo.glb)
   science: {
     id: 'science',
-    name: '🔬 自然奇妙星球島',
-    shortName: '自然星球',
+    name: '🦁 自然奇妙動物園島',
+    shortName: '自然動物園',
     category: 'subject',
-    pos: { x: 38, z: 32 },
-    radius: 17,
+    pos: { x: 52, z: 42 },
+    radius: 32,
     color: 0x1e90ff,
     dirtColor: 0x0984e3,
-    themeDesc: '3D 野生動物生態園、四季天候時光機與小種子培育溫室！',
-    dockPos: { x: 38, z: 17 },
+    themeDesc: '超人氣 3D 動物園大島！有猛瑪象草原、斑馬館、生態池塘與四季天候探索！',
+    dockPos: { x: 52, z: 12 },
     dockAngle: 0,
     subItems: [
       { id: 'animals', name: '🐾 動物好朋友互動館', desc: '聽叫聲、送回3D棲地、餵食互動', subTab: 'animals' },
