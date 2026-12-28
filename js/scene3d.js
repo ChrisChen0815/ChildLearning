@@ -1254,7 +1254,10 @@ class Scene3D {
     this.coasterCars = [];
     this.billboardProps = [];
     this.burstParticles = [];
+    this.zooAnimals = [];
     this.virtualSteer = { x: 0, y: 0 };
+    this.touchMove = { x: 0, z: 0 };
+    this._lastIsPortrait = (this.width / Math.max(1, this.height)) < 1.0;
 
     this.initRendererAndLighting();
     this.buildSkyAndEnvironment();
@@ -1265,12 +1268,22 @@ class Scene3D {
 
     this.setupKeyboardControls();
     this.setupInteraction();
+    this.onWindowResize();
     this.focusOnIsland('home');
 
     this.clock = new THREE.Clock();
     this.animate();
 
-    window.addEventListener('resize', () => this.onWindowResize());
+    const handleResize = () => {
+      this.onWindowResize();
+      clearTimeout(this._resizeTimer);
+      this._resizeTimer = setTimeout(() => this.onWindowResize(), 160);
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleResize);
+    }
   }
 
   // ==========================================
@@ -1297,6 +1310,7 @@ class Scene3D {
     this.scene.environment = this.createRoomEnvironment();
 
     this.container.innerHTML = '';
+    this.renderer.domElement.style.touchAction = 'none';
     this.container.appendChild(this.renderer.domElement);
 
     if (typeof THREE.OrbitControls !== 'undefined') {
@@ -2271,6 +2285,9 @@ class Scene3D {
         zooAnchor.add(zooScene);
       });
 
+      // 配合自然課綱 (science_data.js) 與動物園尺寸配置的 3D 會動動物群 (可點擊發音互動!)
+      this.buildZooAnimatedAnimals(zooAnchor, islandGroup, data);
+
     } else if (data.id === 'park') {
       // 🎡 奇幻星光遊樂園大島：在同一座 parkIslandGroup 內同時載入並呈現 4 座遊樂設施實景！
       this.buildParkIslandRides(islandGroup, data);
@@ -2424,6 +2441,21 @@ class Scene3D {
     }
   }
 
+  getResponsiveFov(aspect) {
+    if (!aspect || aspect >= 1.0) return 48;
+    return Math.min(68, 48 / Math.pow(aspect, 0.36));
+  }
+
+  getResponsiveDistScale(aspect) {
+    if (!aspect || aspect >= 1.0) return 1.0;
+    return Math.min(1.42, 1.0 / Math.pow(aspect, 0.40));
+  }
+
+  setTouchMove(dx, dz) {
+    this.touchMove.x = Math.max(-1, Math.min(1, dx || 0));
+    this.touchMove.z = Math.max(-1, Math.min(1, dz || 0));
+  }
+
   focusOnIsland(islandId) {
     const data = window.ISLANDS_DATA[islandId];
     if (!data || !this.controls) return;
@@ -2433,16 +2465,21 @@ class Scene3D {
       this.sunLight.position.set(data.pos.x + 48, 76, data.pos.z + 42);
       this.sunLight.target.updateMatrixWorld();
     }
+    const aspect = (this.width || window.innerWidth) / Math.max(1, this.height || window.innerHeight);
+    const distScale = this.getResponsiveDistScale(aspect);
+    let tx = data.pos.x, ty = 2.6, tz = data.pos.z;
+    let ox = 0, oy = 11.9, oz = 23.5;
+
     if (islandId === 'park') {
-      this.controls.target.set(data.pos.x + 1.5, 6.2, data.pos.z - 2.0);
-      this.camera.position.set(data.pos.x - 2.5, 34.5, data.pos.z + 58.0);
+      tx = data.pos.x + 1.5; ty = 6.2; tz = data.pos.z - 2.0;
+      ox = -4.0; oy = 28.3; oz = 60.0;
     } else if (islandId === 'science') {
-      this.controls.target.set(data.pos.x, 2.6, data.pos.z);
-      this.camera.position.set(data.pos.x - 2.0, 26.5, data.pos.z + 44.0);
-    } else {
-      this.controls.target.set(data.pos.x, 2.6, data.pos.z);
-      this.camera.position.set(data.pos.x, 14.5, data.pos.z + 23.5);
+      tx = data.pos.x; ty = 2.6; tz = data.pos.z;
+      ox = -2.0; oy = 23.9; oz = 44.0;
     }
+
+    this.controls.target.set(tx, ty, tz);
+    this.camera.position.set(tx + ox * distScale, ty + oy * distScale, tz + oz * distScale);
     this.controls.update();
   }
 
@@ -2891,8 +2928,15 @@ class Scene3D {
     this.guga.setFacingAngle(0);
     this.guga.currentAnim = 'idle';
 
-    this.controls.target.set(gp.x + 1.0, gp.y + 1.45, gp.z);
-    this.camera.position.set(gp.x + 1.0, gp.y + 2.1, gp.z + 5.8);
+    const aspect = (this.width || window.innerWidth) / Math.max(1, this.height || window.innerHeight);
+    if (aspect < 0.95) {
+      // 直式平板／手機：衣櫥改為底部抽屜，將咕嘎置中偏上方展示（拉近避開碼頭帆船遮擋）
+      this.controls.target.set(gp.x, gp.y + 0.35, gp.z);
+      this.camera.position.set(gp.x, gp.y + 1.55, gp.z + 4.5);
+    } else {
+      this.controls.target.set(gp.x + 1.0, gp.y + 1.45, gp.z);
+      this.camera.position.set(gp.x + 1.0, gp.y + 2.1, gp.z + 5.8);
+    }
     this.controls.update();
   }
 
@@ -3246,6 +3290,8 @@ class Scene3D {
         const ud = hits[0].object.userData || {};
         if (ud.isDock && window.app && window.app.openNauticalMapModal) {
           window.app.openNauticalMapModal();
+        } else if (ud.isZooAnimal && ud.zooAnimalId && this.currentIslandId === 'science') {
+          this.triggerZooAnimalCheer(ud.zooAnimalId);
         } else if (ud.rideId && this.currentIslandId === 'park') {
           if (this.onRidePrompt) this.onRidePrompt(ud.rideId, 'click');
         } else if (ud.portalId && this.onPortalClick) {
@@ -3259,9 +3305,622 @@ class Scene3D {
     if (!this.container) return;
     this.width = this.container.clientWidth || window.innerWidth;
     this.height = this.container.clientHeight || window.innerHeight;
-    this.camera.aspect = this.width / this.height;
+    const aspect = this.width / Math.max(1, this.height);
+    this.camera.aspect = aspect;
+    this.camera.fov = this.getResponsiveFov(aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width, this.height);
+
+    const isPortrait = aspect < 1.0;
+    if (isPortrait !== this._lastIsPortrait) {
+      this._lastIsPortrait = isPortrait;
+      if (this.guga && this.guga.isClosetOrbit) {
+        const gp = this.guga.group.position;
+        if (aspect < 0.95) {
+          this.controls.target.set(gp.x, gp.y + 0.35, gp.z);
+          this.camera.position.set(gp.x, gp.y + 1.55, gp.z + 4.5);
+        } else {
+          this.controls.target.set(gp.x + 1.0, gp.y + 1.45, gp.z);
+          this.camera.position.set(gp.x + 1.0, gp.y + 2.1, gp.z + 5.8);
+        }
+        this.controls.update();
+      } else if (this.currentMode === 'hub' && this.currentIslandId) {
+        this.focusOnIsland(this.currentIslandId);
+      }
+    }
+  }
+
+  // ==========================================
+  // 🐾 自然動物園島：配合 science_data.js 課綱與動物園尺寸製作的 3D 會動動物群
+  //    涵蓋：企鵝、北極熊、大象、獅子、長頸鹿、海豚、大熊貓 (點擊會叫 + 跳躍 + 語音介紹!)
+  // ==========================================
+  buildZooAnimatedAnimals(zooAnchor, islandGroup, data) {
+    this.zooAnimals = [];
+    const sciAnimals = (window.SCIENCE_DATA && window.SCIENCE_DATA.animals) || [];
+    const sciHabitats = (window.SCIENCE_DATA && window.SCIENCE_DATA.habitats) || [];
+    const findAnimal = (id) => sciAnimals.find((a) => a.id === id) || { id, name: id, soundType: 'bird', soundText: '' };
+    const findHabName = (hid) => {
+      const h = sciHabitats.find((x) => x.id === hid);
+      return h ? h.name : '';
+    };
+
+    const registerAnimal = (entry) => {
+      entry.cheerTimer = 0;
+      entry.meta = findAnimal(entry.animalId);
+      entry.habitatName = findHabName(entry.meta.habitat);
+      entry.group.traverse((ch) => {
+        if (ch.isMesh) {
+          ch.castShadow = true;
+          ch.receiveShadow = true;
+          ch.userData = {
+            isZooAnimal: true,
+            zooAnimalId: entry.animalId,
+            portalId: data.id
+          };
+          this.interactiveObjects.push(ch);
+        }
+      });
+      this.zooAnimals.push(entry);
+    };
+
+    const mkMat = (color, rough = 0.55, metal = 0.0, coat = 0.15) => new THREE.MeshPhysicalMaterial({
+      color, roughness: rough, metalness: metal, clearcoat: coat
+    });
+    const eyeBlackMat = new THREE.MeshStandardMaterial({ color: 0x1e222b, roughness: 0.18 });
+    const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
+    const addCuteEyes = (parent, xOff, y, z, r = 0.09) => {
+      for (const s of [-1, 1]) {
+        const e = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), eyeBlackMat);
+        e.position.set(s * xOff, y, z);
+        const hi = new THREE.Mesh(new THREE.SphereGeometry(r * 0.36, 8, 8), eyeWhiteMat);
+        hi.position.set(s * xOff + r * 0.25, y + r * 0.28, z + r * 0.78);
+        parent.add(e, hi);
+      }
+    };
+
+    // 1. 🐧 企鵝 x2 (中央生態池塘邊搖擺漫步 + 拍動小翅膀)
+    const buildPenguin = (scale = 1.0) => {
+      const g = new THREE.Group();
+      const bodyMat = mkMat(0x232936, 0.55, 0.05, 0.2);
+      const bellyMat = mkMat(0xfcfcfc, 0.62, 0.0, 0.05);
+      const beakMat = mkMat(0xffa502, 0.32, 0.0, 0.45);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 20, 16), bodyMat);
+      body.scale.set(0.92, 1.25, 0.85);
+      body.position.y = 0.78;
+      g.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), bellyMat);
+      belly.scale.set(0.86, 1.12, 0.55);
+      belly.position.set(0, 0.70, 0.30);
+      g.add(belly);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 18, 14), bodyMat);
+      head.position.set(0, 1.48, 0.04);
+      g.add(head);
+      addCuteEyes(g, 0.16, 1.54, 0.40, 0.065);
+
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 12), beakMat);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 1.42, 0.52);
+      g.add(beak);
+
+      const flippers = [];
+      for (const s of [-1, 1]) {
+        const piv = new THREE.Group();
+        piv.position.set(s * 0.48, 1.08, 0);
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), bodyMat);
+        f.scale.set(0.42, 1.75, 0.85);
+        f.position.set(s * 0.08, -0.24, 0);
+        f.rotation.z = s * 0.35;
+        piv.add(f);
+        g.add(piv);
+        flippers.push(piv);
+
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), beakMat);
+        foot.scale.set(0.9, 0.42, 1.4);
+        foot.position.set(s * 0.22, 0.08, 0.16);
+        g.add(foot);
+      }
+      g.scale.setScalar(scale);
+      return { group: g, parts: { flippers } };
+    };
+
+    const pg1 = buildPenguin(0.95);
+    pg1.group.position.set(-5.8, 0.66, 2.2);
+    zooAnchor.add(pg1.group);
+    registerAnimal({
+      animalId: 'penguin', group: pg1.group, parts: pg1.parts, mode: 'patrol',
+      basePos: new THREE.Vector3(-5.8, 0.66, 2.2), rx: 0.7, rz: 1.5, speed: 0.55, phase: 0.0
+    });
+
+    const pg2 = buildPenguin(0.75);
+    pg2.group.position.set(-9.0, 0.66, 3.6);
+    zooAnchor.add(pg2.group);
+    registerAnimal({
+      animalId: 'penguin', group: pg2.group, parts: pg2.parts, mode: 'patrol',
+      basePos: new THREE.Vector3(-9.0, 0.66, 3.6), rx: 0.55, rz: 1.1, speed: 0.68, phase: 2.4
+    });
+
+    // 2. 🐘 大象 (猛瑪象草原前方草地，甩長鼻子 + 扇大耳朵 + 四腳行走)
+    const buildElephant = (scale = 1.0) => {
+      const g = new THREE.Group();
+      const grayMat = mkMat(0x8899ad, 0.65, 0.0, 0.08);
+      const earInMat = mkMat(0xf4b6c2, 0.72, 0.0, 0.05);
+      const ivoryMat = mkMat(0xfff5dc, 0.3, 0.0, 0.45);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.95, 22, 18), grayMat);
+      body.scale.set(0.95, 0.88, 1.25);
+      body.position.set(0, 1.22, 0);
+      g.add(body);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.66, 20, 16), grayMat);
+      head.position.set(0, 1.72, 1.05);
+      g.add(head);
+      addCuteEyes(g, 0.28, 1.82, 1.58, 0.085);
+
+      const ears = [];
+      for (const s of [-1, 1]) {
+        const piv = new THREE.Group();
+        piv.position.set(s * 0.54, 1.76, 0.96);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 12), grayMat);
+        ear.scale.set(0.92, 1.02, 0.22);
+        ear.position.set(s * 0.30, -0.04, -0.05);
+        const inner = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), earInMat);
+        inner.scale.set(0.86, 0.92, 0.12);
+        inner.position.set(s * 0.30, -0.04, 0.06);
+        piv.add(ear, inner);
+        g.add(piv);
+        ears.push(piv);
+
+        const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.52, 10), ivoryMat);
+        tusk.rotation.x = Math.PI * 0.34;
+        tusk.rotation.z = -s * 0.18;
+        tusk.position.set(s * 0.26, 1.40, 1.58);
+        g.add(tusk);
+      }
+
+      const trunkPivot = new THREE.Group();
+      trunkPivot.position.set(0, 1.56, 1.60);
+      const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.65, 12), grayMat);
+      t1.position.set(0, -0.26, 0.14);
+      t1.rotation.x = -0.35;
+      const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.55, 12), grayMat);
+      t2.position.set(0, -0.68, 0.32);
+      t2.rotation.x = -0.75;
+      trunkPivot.add(t1, t2);
+      g.add(trunkPivot);
+
+      const legs = [];
+      for (const lx of [-0.46, 0.46]) {
+        for (const lz of [-0.62, 0.56]) {
+          const piv = new THREE.Group();
+          piv.position.set(lx, 0.72, lz);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.74, 14), grayMat);
+          leg.position.y = -0.36;
+          piv.add(leg);
+          g.add(piv);
+          legs.push(piv);
+        }
+      }
+      g.scale.setScalar(scale);
+      return { group: g, parts: { legs, ears, trunkPivot } };
+    };
+
+    const elp = buildElephant(1.06);
+    elp.group.position.set(10.8, 0.22, 16.8);
+    zooAnchor.add(elp.group);
+    registerAnimal({
+      animalId: 'elephant', group: elp.group, parts: elp.parts, mode: 'patrol',
+      basePos: new THREE.Vector3(10.8, 0.22, 16.8), rx: 1.0, rz: 0.9, speed: 0.42, phase: 0.5
+    });
+
+    // 3. 🦁 獅子 (南側陽光大草坪，蓬鬆金色鬃毛 + 搖尾巴 + 巡邏步伐)
+    const buildLion = (scale = 1.0) => {
+      const g = new THREE.Group();
+      const furMat = mkMat(0xf5b041, 0.62, 0.0, 0.1);
+      const maneMat = mkMat(0xb95f18, 0.78, 0.0, 0.05);
+      const noseMat = mkMat(0x5c3317, 0.35, 0.0, 0.3);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.66, 18, 14), furMat);
+      body.scale.set(0.82, 0.78, 1.38);
+      body.position.set(0, 0.96, 0);
+      g.add(body);
+
+      const mane = new THREE.Mesh(new THREE.IcosahedronGeometry(0.68, 2), maneMat);
+      mane.scale.set(1.05, 1.02, 0.72);
+      mane.position.set(0, 1.38, 0.74);
+      g.add(mane);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 14), furMat);
+      head.position.set(0, 1.36, 0.96);
+      g.add(head);
+      addCuteEyes(g, 0.18, 1.44, 1.34, 0.068);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), noseMat);
+      nose.position.set(0, 1.28, 1.42);
+      g.add(nose);
+
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), furMat);
+        ear.position.set(s * 0.34, 1.72, 0.92);
+        g.add(ear);
+      }
+
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 1.04, -0.82);
+      const tailStick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.85, 8), furMat);
+      tailStick.position.set(0, 0.25, -0.22);
+      tailStick.rotation.x = -0.7;
+      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), maneMat);
+      tuft.position.set(0, 0.56, -0.48);
+      tailPivot.add(tailStick, tuft);
+      g.add(tailPivot);
+
+      const legs = [];
+      for (const lx of [-0.30, 0.30]) {
+        for (const lz of [-0.52, 0.48]) {
+          const piv = new THREE.Group();
+          piv.position.set(lx, 0.58, lz);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.62, 12), furMat);
+          leg.position.y = -0.30;
+          piv.add(leg);
+          g.add(piv);
+          legs.push(piv);
+        }
+      }
+      g.scale.setScalar(scale);
+      return { group: g, parts: { legs, tailPivot } };
+    };
+
+    const lion = buildLion(1.14);
+    lion.group.position.set(4.0, 0.22, 17.6);
+    zooAnchor.add(lion.group);
+    registerAnimal({
+      animalId: 'lion', group: lion.group, parts: lion.parts, mode: 'patrol',
+      basePos: new THREE.Vector3(4.0, 0.22, 17.6), rx: 1.2, rz: 0.85, speed: 0.62, phase: 1.8
+    });
+
+    // 4. 🦒 長頸鹿 (草原高挑身影，長脖子優雅俯仰吃高樹葉!)
+    const buildGiraffe = (scale = 1.0) => {
+      const g = new THREE.Group();
+      const yellowMat = mkMat(0xf7c948, 0.62, 0.0, 0.08);
+      const spotMat = mkMat(0x8e5423, 0.72, 0.0, 0.05);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.68, 18, 14), yellowMat);
+      body.scale.set(0.78, 0.76, 1.32);
+      body.position.set(0, 1.62, 0);
+      g.add(body);
+
+      for (const sp of [[-0.45, 1.68, 0.1], [0.44, 1.58, -0.2], [0.1, 1.92, -0.35], [-0.32, 1.48, -0.45]]) {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), spotMat);
+        dot.scale.set(0.8, 0.8, 0.8);
+        dot.position.set(sp[0], sp[1], sp[2]);
+        g.add(dot);
+      }
+
+      const neckPivot = new THREE.Group();
+      neckPivot.position.set(0, 1.85, 0.62);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.28, 2.35, 14), yellowMat);
+      neck.position.set(0, 1.12, 0.22);
+      neck.rotation.x = 0.20;
+      neckPivot.add(neck);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), yellowMat);
+      head.scale.set(0.82, 0.78, 1.38);
+      head.position.set(0, 2.34, 0.56);
+      neckPivot.add(head);
+      addCuteEyes(neckPivot, 0.20, 2.40, 0.74, 0.055);
+
+      for (const s of [-1, 1]) {
+        const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.30, 8), spotMat);
+        horn.position.set(s * 0.12, 2.66, 0.42);
+        neckPivot.add(horn);
+      }
+      g.add(neckPivot);
+
+      const legs = [];
+      for (const lx of [-0.30, 0.30]) {
+        for (const lz of [-0.54, 0.52]) {
+          const piv = new THREE.Group();
+          piv.position.set(lx, 1.24, lz);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 1.26, 10), yellowMat);
+          leg.position.y = -0.62;
+          piv.add(leg);
+          g.add(piv);
+          legs.push(piv);
+        }
+      }
+      g.scale.setScalar(scale);
+      return { group: g, parts: { legs, neckPivot } };
+    };
+
+    const giraffe = buildGiraffe(1.26);
+    giraffe.group.position.set(22.2, 1.24, 5.5);
+    islandGroup.add(giraffe.group);
+    registerAnimal({
+      animalId: 'giraffe', group: giraffe.group, parts: giraffe.parts, mode: 'patrol',
+      basePos: new THREE.Vector3(22.2, 1.24, 5.5), rx: 1.2, rz: 1.6, speed: 0.36, phase: 3.1
+    });
+
+    // 5. 🐼 大熊貓 (南側森林草地 + 青翠竹子叢，左右搖擺啃竹子!)
+    const buildPanda = (scale = 1.0) => {
+      const g = new THREE.Group();
+      const whiteMat = mkMat(0xfdfdfd, 0.65, 0.0, 0.08);
+      const blackMat = mkMat(0x20242c, 0.62, 0.0, 0.08);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.68, 20, 16), whiteMat);
+      body.scale.set(1.02, 0.96, 1.08);
+      body.position.set(0, 0.72, 0);
+      g.add(body);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.56, 20, 16), whiteMat);
+      head.position.set(0, 1.54, 0.24);
+      g.add(head);
+
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), blackMat);
+        ear.position.set(s * 0.42, 1.98, 0.22);
+        g.add(ear);
+
+        const patch = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), blackMat);
+        patch.scale.set(1.05, 0.85, 0.45);
+        patch.position.set(s * 0.20, 1.58, 0.72);
+        patch.rotation.z = s * -0.25;
+        g.add(patch);
+
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.62, 10), blackMat);
+        arm.position.set(s * 0.52, 0.92, 0.28);
+        arm.rotation.z = s * 0.45;
+        arm.rotation.x = -0.45;
+        g.add(arm);
+
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.46, 10), blackMat);
+        leg.position.set(s * 0.34, 0.24, 0.12);
+        g.add(leg);
+      }
+      addCuteEyes(g, 0.20, 1.58, 0.78, 0.055);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), blackMat);
+      nose.position.set(0, 1.44, 0.80);
+      g.add(nose);
+
+      // 小熊貓手裡拿的脆脆青竹子
+      const bambooMat = mkMat(0x2ed573, 0.45, 0.0, 0.2);
+      const bamboo = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.95, 8), bambooMat);
+      bamboo.position.set(0.32, 1.15, 0.62);
+      bamboo.rotation.z = 0.25;
+      g.add(bamboo);
+
+      g.scale.setScalar(scale);
+      return { group: g, parts: { bamboo } };
+    };
+
+    // 西南側草坪竹林小景 + 動態大熊貓 (位於相機左側開闊草地，完全不被底部卡片遮擋)
+    const bambooGrove = new THREE.Group();
+    bambooGrove.position.set(-20.4, 1.24, 12.2);
+    const bMat = mkMat(0x26b965, 0.5, 0.0, 0.18);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 1.4 + 2.2;
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.6 + (i % 2) * 0.9, 10), bMat);
+      stalk.position.set(Math.cos(a) * 1.85, 1.8, Math.sin(a) * 1.5);
+      stalk.castShadow = true;
+      bambooGrove.add(stalk);
+    }
+    islandGroup.add(bambooGrove);
+
+    const panda = buildPanda(1.32);
+    panda.group.position.set(-20.2, 1.24, 12.4);
+    islandGroup.add(panda.group);
+    registerAnimal({
+      animalId: 'panda', group: panda.group, parts: panda.parts, mode: 'sway',
+      basePos: new THREE.Vector3(-20.2, 1.24, 12.4), speed: 1.6, phase: 0.7
+    });
+
+    // 6. 🐻‍❄️ 北極熊 (西側冰雪小丘上巡邏散步，呼應極地冰原棲地!)
+    const icePatch = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.2, 3.9, 0.36, 20),
+      mkMat(0xe8f8ff, 0.25, 0.0, 0.7)
+    );
+    icePatch.position.set(-22.4, 1.38, -2.5);
+    icePatch.receiveShadow = true;
+    islandGroup.add(icePatch);
+
+    const buildPolarBear = (scale = 1.0) => {
+      const g = new THREE.Group();
+      const snowMat = mkMat(0xf7fbff, 0.68, 0.0, 0.1);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.76, 20, 16), snowMat);
+      body.scale.set(0.95, 0.88, 1.28);
+      body.position.set(0, 0.96, 0);
+      g.add(body);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.50, 18, 14), snowMat);
+      head.position.set(0, 1.46, 0.86);
+      g.add(head);
+      addCuteEyes(g, 0.20, 1.54, 1.28, 0.068);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), eyeBlackMat);
+      nose.position.set(0, 1.40, 1.34);
+      g.add(nose);
+
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), snowMat);
+        ear.position.set(s * 0.36, 1.84, 0.80);
+        g.add(ear);
+      }
+
+      const legs = [];
+      for (const lx of [-0.36, 0.36]) {
+        for (const lz of [-0.52, 0.50]) {
+          const piv = new THREE.Group();
+          piv.position.set(lx, 0.62, lz);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.64, 12), snowMat);
+          leg.position.y = -0.32;
+          piv.add(leg);
+          g.add(piv);
+          legs.push(piv);
+        }
+      }
+      g.scale.setScalar(scale);
+      return { group: g, parts: { legs } };
+    };
+
+    const pbear = buildPolarBear(1.18);
+    pbear.group.position.set(-22.4, 1.54, -2.5);
+    islandGroup.add(pbear.group);
+    registerAnimal({
+      animalId: 'polarbear', group: pbear.group, parts: pbear.parts, mode: 'patrol',
+      basePos: new THREE.Vector3(-22.4, 1.54, -2.5), rx: 1.6, rz: 1.6, speed: 0.52, phase: 1.2
+    });
+
+    // 7. 🐬 海豚 x2 (環繞動物園島外的蔚藍海面上躍水轉圈圈!)
+    const buildDolphin = (scale = 1.0) => {
+      const g = new THREE.Group();
+      const dMat = mkMat(0x45aaf2, 0.22, 0.08, 0.85);
+      const bellyMat = mkMat(0xdff9fb, 0.28, 0.05, 0.6);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 14), dMat);
+      body.scale.set(0.76, 0.72, 2.25);
+      g.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), bellyMat);
+      belly.scale.set(0.68, 0.45, 1.85);
+      belly.position.set(0, -0.18, 0.12);
+      g.add(belly);
+
+      const snout = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.72, 12), dMat);
+      snout.rotation.x = Math.PI / 2;
+      snout.position.set(0, -0.06, 1.48);
+      g.add(snout);
+
+      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 10), dMat);
+      dorsal.rotation.x = -0.55;
+      dorsal.position.set(0, 0.48, -0.15);
+      g.add(dorsal);
+
+      const fluke = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8), dMat);
+      fluke.scale.set(1.55, 0.18, 0.68);
+      fluke.position.set(0, 0.02, -1.35);
+      g.add(fluke);
+
+      addCuteEyes(g, 0.28, 0.08, 0.92, 0.06);
+      g.scale.setScalar(scale);
+      return { group: g, parts: {} };
+    };
+
+    for (let i = 0; i < 2; i++) {
+      const dol = buildDolphin(1.25);
+      islandGroup.add(dol.group);
+      registerAnimal({
+        animalId: 'dolphin', group: dol.group, parts: dol.parts, mode: 'dolphin',
+        orbitR: 38.5, speed: 0.34, phase: i * Math.PI + 0.65
+      });
+    }
+  }
+
+  updateZooAnimals(delta, t) {
+    if (!this.zooAnimals || this.zooAnimals.length === 0) return;
+
+    for (let i = 0; i < this.zooAnimals.length; i++) {
+      const a = this.zooAnimals[i];
+      const g = a.group;
+      const p = a.parts || {};
+
+      let cheerHop = 0;
+      if (a.cheerTimer > 0) {
+        a.cheerTimer = Math.max(0, a.cheerTimer - delta);
+        cheerHop = Math.abs(Math.sin(a.cheerTimer * 12.0)) * 1.15;
+      }
+
+      if (a.mode === 'patrol') {
+        const ang = t * a.speed + a.phase;
+        const nx = a.basePos.x + Math.cos(ang) * a.rx;
+        const nz = a.basePos.z + Math.sin(ang) * a.rz;
+        const tx = -Math.sin(ang) * a.rx;
+        const tz = Math.cos(ang) * a.rz;
+        g.position.set(nx, a.basePos.y + cheerHop, nz);
+        g.rotation.y = Math.atan2(tx, tz) + (a.cheerTimer > 0 ? a.cheerTimer * 8.0 : 0);
+
+        if (a.animalId === 'penguin') {
+          g.rotation.z = Math.sin(t * 7.5 + a.phase) * 0.14;
+          if (p.flippers) {
+            const fw = Math.sin(t * 9.0 + a.phase) * 0.32;
+            p.flippers[0].rotation.z = fw;
+            p.flippers[1].rotation.z = -fw;
+          }
+        }
+        if (p.legs && p.legs.length === 4) {
+          const swing = Math.sin(t * 5.2 + a.phase) * 0.36;
+          p.legs[0].rotation.x = swing;
+          p.legs[3].rotation.x = swing;
+          p.legs[1].rotation.x = -swing;
+          p.legs[2].rotation.x = -swing;
+        }
+        if (p.ears && p.ears.length === 2) {
+          const ef = Math.sin(t * 3.8 + a.phase) * 0.28;
+          p.ears[0].rotation.y = ef;
+          p.ears[1].rotation.y = -ef;
+        }
+        if (p.trunkPivot) {
+          p.trunkPivot.rotation.x = Math.sin(t * 2.8 + a.phase) * 0.28;
+        }
+        if (p.tailPivot) {
+          p.tailPivot.rotation.y = Math.sin(t * 6.5 + a.phase) * 0.38;
+        }
+        if (p.neckPivot) {
+          p.neckPivot.rotation.x = Math.sin(t * 1.9 + a.phase) * 0.22;
+        }
+      } else if (a.mode === 'sway') {
+        const s = t * a.speed + a.phase;
+        g.position.set(a.basePos.x, a.basePos.y + cheerHop, a.basePos.z);
+        g.rotation.y = 0.35 + Math.sin(s * 0.8) * 0.35 + (a.cheerTimer > 0 ? a.cheerTimer * 8.0 : 0);
+        g.rotation.z = Math.sin(s) * 0.08;
+        if (p.bamboo) {
+          p.bamboo.rotation.x = Math.sin(s * 2.2) * 0.16;
+        }
+      } else if (a.mode === 'dolphin') {
+        const ang = t * a.speed + a.phase;
+        const jumpPhase = t * 2.4 + a.phase * 1.5;
+        const x = Math.cos(ang) * a.orbitR;
+        const z = Math.sin(ang) * a.orbitR;
+        const y = -0.35 + Math.sin(jumpPhase) * 2.65 + cheerHop * 0.8;
+        g.position.set(x, y, z);
+        const vx = -Math.sin(ang) * a.orbitR * a.speed;
+        const vz = Math.cos(ang) * a.orbitR * a.speed;
+        const vy = Math.cos(jumpPhase) * 2.65 * 2.4;
+        g.lookAt(g.position.x + vx, g.position.y + vy, g.position.z + vz);
+        g.rotation.z += Math.sin(jumpPhase * 2) * 0.12;
+      }
+    }
+  }
+
+  triggerZooAnimalCheer(animalId) {
+    const matches = this.zooAnimals.filter((a) => a.animalId === animalId);
+    if (matches.length === 0) return;
+    const target = matches[0];
+    matches.forEach((a) => { a.cheerTimer = 1.1; });
+
+    const wp = new THREE.Vector3();
+    target.group.getWorldPosition(wp);
+    this.spawnBurstParticles(wp.add(new THREE.Vector3(0, 1.8, 0)), 0xffd32a, 14);
+
+    const m = target.meta || {};
+    const msg = `${m.emoji || '🐾'} ${m.name}（${target.habitatName || '動物園'}・${m.dietType || ''}）：${m.soundText || ''}`;
+    const bubble = document.getElementById('guga-bubble-msg');
+    if (bubble) bubble.innerText = msg;
+
+    if (window.soundSystem) {
+      if (window.soundSystem.playAnimalSound && m.soundType) {
+        window.soundSystem.playAnimalSound(m.soundType);
+      } else {
+        window.soundSystem.playPop();
+      }
+      setTimeout(() => {
+        if (window.soundSystem) {
+          window.soundSystem.speak(`${m.name}！我住在${target.habitatName}，是${m.dietType}。${m.soundText}`);
+        }
+      }, 320);
+    }
   }
 
   // 更新遊樂園島四座設施全天候常駐待機動態 + 玩家搭乘互動物理與音效
@@ -3622,18 +4281,22 @@ class Scene3D {
     // 2.5 遊樂園島四座設施全天候常駐動態更新 (無論待機或搭乘皆即時運轉！)
     this.updateParkIslandRides(delta, t);
 
+    // 2.6 自然動物園島 7 種課綱動物動態更新
+    this.updateZooAnimals(delta, t);
+
     // 3. 主島/群島漫遊模式
     if (this.currentMode === 'hub' && this.guga) {
-      let mx = 0, mz = 0;
+      let mx = this.touchMove.x || 0, mz = this.touchMove.z || 0;
       if (this.keys.w) mz -= 1;
       if (this.keys.s) mz += 1;
       if (this.keys.a) mx -= 1;
       if (this.keys.d) mx += 1;
 
-      if (mx !== 0 || mz !== 0) {
-        const len = Math.hypot(mx, mz);
-        const speed = 7.5 * delta;
-        const nx = mx / len, nz = mz / len;
+      const moveMag = Math.hypot(mx, mz);
+      if (moveMag > 0.08) {
+        const clamped = Math.min(1, moveMag);
+        const speed = 7.5 * clamped * delta;
+        const nx = mx / moveMag, nz = mz / moveMag;
         this.guga.group.position.x += nx * speed;
         this.guga.group.position.z += nz * speed;
         this.guga.setFacingAngle(Math.atan2(nx, nz));

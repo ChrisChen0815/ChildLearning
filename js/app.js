@@ -85,8 +85,9 @@ class App {
     // 5. 無障礙焦點與懸停自動語音輔助
     this.initAccessibilityAssistant();
 
-    // 6. 咕嘎伴學小精靈點擊互動
+    // 6. 咕嘎伴學小精靈點擊互動與觸控散步虛擬搖桿
     this.initCompanionWidget();
+    this.initMobileJoystick();
 
     // 7. 初始更新島嶼活動面板 (起始於咕嘎的家)
     this.updateIslandPanel('home');
@@ -290,6 +291,56 @@ class App {
         }
       };
     }
+  }
+
+  // 綁定平板／手機左下角半透明散步虛擬搖桿 (拖曳控制咕嘎於島上漫遊)
+  initMobileJoystick() {
+    const pad = document.getElementById('mobile-joystick-pad');
+    const knob = document.getElementById('mobile-joystick-knob');
+    if (!pad || !knob) return;
+
+    let dragging = false;
+    const updateStick = (clientX, clientY) => {
+      const rect = pad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      if (window.scene3D && window.scene3D.setTouchMove) {
+        window.scene3D.setTouchMove(dx / maxR, dy / maxR);
+      }
+    };
+    const resetStick = () => {
+      dragging = false;
+      knob.style.transform = 'translate(0px, 0px)';
+      if (window.scene3D && window.scene3D.setTouchMove) {
+        window.scene3D.setTouchMove(0, 0);
+      }
+    };
+
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      if (pad.setPointerCapture) pad.setPointerCapture(e.pointerId);
+      updateStick(e.clientX, e.clientY);
+    });
+    pad.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      e.preventDefault();
+      e.stopPropagation();
+      updateStick(e.clientX, e.clientY);
+    });
+    pad.addEventListener('pointerup', resetStick);
+    pad.addEventListener('pointercancel', resetStick);
+    pad.addEventListener('lostpointercapture', resetStick);
   }
 
   // 無障礙輔助說明 (Accessibility Assistant)

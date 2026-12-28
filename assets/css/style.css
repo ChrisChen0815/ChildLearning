@@ -4,6 +4,7 @@
  */
 
 :root {
+  --header-h: 72px;
   --primary-color: #ff6b81;
   --secondary-color: #70a1ff;
   --accent-yellow: #ffa502;
@@ -19,6 +20,7 @@
   padding: 0;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 *:focus-visible {
@@ -29,17 +31,22 @@
 body, html {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
   font-family: var(--font-family);
   background-color: #74b9ff;
 }
 
 #app-container {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* 1. 頂部導航列 */
@@ -48,7 +55,7 @@ body, html {
   top: 0;
   left: 0;
   right: 0;
-  height: 72px;
+  height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -56,7 +63,8 @@ body, html {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
+  gap: 12px;
+  padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
   z-index: 100;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
 }
@@ -65,31 +73,57 @@ body, html {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .app-logo-badge {
   font-size: 2.2rem;
   animation: floatBounce 3s ease-in-out infinite;
+  display: inline-flex;
+  align-items: center;
 }
 
 .app-title-group h1 {
-  font-size: 1.45rem;
+  font-size: 1.38rem;
   color: #ff4757;
   font-weight: 900;
   letter-spacing: 0.5px;
+  white-space: nowrap;
 }
 
 .current-sub-indicator {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: #57606f;
   font-weight: bold;
+  white-space: nowrap;
 }
 
 .header-right {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 4px 2px;
+}
+
+.header-right::-webkit-scrollbar {
+  display: none;
+}
+
+.header-right > :first-child {
+  margin-left: auto;
+}
+
+.header-right > * {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* 金幣與星星計數徽章 */
@@ -2880,4 +2914,572 @@ body, html {
   border-radius: 999px !important;
   border: 2.5px solid rgba(255, 255, 255, 0.92) !important;
   box-shadow: 0 8px 20px rgba(255, 107, 129, 0.35) !important;
+}
+
+/* ==========================================================================
+   📱 iPad & 手機完整響應式版面 (直式／橫式、Safe Area、觸控虛擬搖桿)
+   ========================================================================== */
+
+/* 觸控散步虛擬搖桿 (桌面預設隱藏，於平板/手機/觸控裝置顯示) */
+.mobile-joystick-pad {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: calc(106px + env(safe-area-inset-bottom, 0px));
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 3px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 65;
+}
+
+.mobile-joystick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fff9db, #ffd32a);
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  pointer-events: none;
+  transition: transform 0.05s linear;
+}
+
+@media (pointer: coarse), (max-width: 1024px) {
+  .mobile-joystick-pad {
+    display: flex;
+  }
+}
+
+/* 讓 3D 容器永遠填滿動態視窗高度 (iOS Safari 100dvh) */
+#canvas3d-container {
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
+}
+
+/* ---------- 1. iPad / 平板 (<= 1024px) ---------- */
+@media (max-width: 1024px) {
+  :root {
+    --header-h: 62px;
+  }
+
+  .header-guga-icon {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .app-title-group h1 {
+    font-size: 1.12rem;
+  }
+
+  .current-sub-indicator {
+    font-size: 0.78rem;
+  }
+
+  .coin-counter-pill,
+  .star-counter-pill {
+    font-size: 1rem;
+    padding: 4px 10px;
+    border-width: 2px;
+  }
+
+  .header-right .kid-btn {
+    font-size: 0.9rem;
+    padding: 6px 11px;
+    border-radius: 16px;
+  }
+
+  .hub-welcome-banner {
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 8px) !important;
+    padding: 7px 14px !important;
+    max-width: min(520px, calc(100vw - 240px)) !important;
+  }
+
+  .hub-welcome-banner h2 {
+    font-size: 1rem !important;
+  }
+
+  .hub-welcome-banner p {
+    font-size: 0.8rem !important;
+  }
+
+  .island-floating-card {
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 8px) !important;
+    left: max(12px, env(safe-area-inset-left, 0px)) !important;
+  }
+
+  .hub-portals-quickbar {
+    left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    right: 98px !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .hub-quick-portal-btn {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding: 8px 10px !important;
+    gap: 7px !important;
+  }
+
+  .hub-quick-portal-btn .p-icon {
+    font-size: 1.45rem !important;
+  }
+
+  .hub-quick-portal-btn .p-title {
+    font-size: 0.92rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hub-quick-portal-btn .p-desc {
+    display: none !important;
+  }
+
+  #guga-companion-widget {
+    right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    width: 76px !important;
+  }
+
+  .guga-speech-bubble {
+    position: relative !important;
+    white-space: normal !important;
+    width: max-content !important;
+    max-width: 156px !important;
+    font-size: 0.78rem !important;
+    padding: 5px 9px !important;
+    align-self: flex-end !important;
+    margin-right: 2px !important;
+    text-align: center !important;
+  }
+
+  #subject-overlay {
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px)) !important;
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #subject-content-box {
+    width: min(960px, 100%) !important;
+    max-height: calc(100dvh - var(--header-h) - env(safe-area-inset-top, 0px) - 24px) !important;
+    min-height: auto !important;
+    padding: 18px !important;
+  }
+
+  #ride-hud-overlay {
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 8px) !important;
+  }
+}
+
+/* ---------- 2. iPad 直式與中窄螢幕 (<= 820px) ---------- */
+@media (max-width: 820px) {
+  /* 直式螢幕隱藏冗長頂部歡迎橫幅，由左上角島嶼膠囊顯示目前島嶼，完全釋放 3D 視野不重疊 */
+  .hub-welcome-banner {
+    display: none !important;
+  }
+
+  .island-floating-card {
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 8px) !important;
+    left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    max-width: min(280px, calc(100vw - 20px)) !important;
+  }
+
+  /* 360 度衣櫥在直式螢幕改為底部半屏抽屜，上半部完整露出 3D 咕嘎舞台 */
+  .closet-360-overlay {
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px)) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+    align-items: stretch !important;
+    padding: 0 !important;
+  }
+
+  .closet-stage-hint {
+    position: fixed !important;
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 8px) !important;
+    left: 50% !important;
+    bottom: auto !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - 24px) !important;
+    font-size: 0.8rem !important;
+    padding: 6px 12px !important;
+    white-space: normal !important;
+    text-align: center !important;
+  }
+
+  .closet-side-panel {
+    position: relative !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 45dvh !important;
+    margin: 0 !important;
+    border-radius: 24px 24px 0 0 !important;
+    border-bottom: none !important;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .closet-items-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .closet-item-tile {
+    padding: 8px 6px !important;
+  }
+
+  .modal-card,
+  .nautical-chart-card,
+  .trophy-modal-card {
+    width: min(94vw, 680px) !important;
+    max-height: 86dvh !important;
+    padding: 16px !important;
+  }
+}
+
+/* ---------- 3. 手機直式 (<= 640px) ---------- */
+@media (max-width: 640px) {
+  :root {
+    --header-h: 54px;
+  }
+
+  .main-header {
+    gap: 8px;
+    padding: env(safe-area-inset-top, 0px) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+    border-bottom-width: 3px;
+  }
+
+  .header-guga-icon {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  .app-title-group h1 {
+    font-size: 0.96rem;
+  }
+
+  .current-sub-indicator {
+    display: none;
+  }
+
+  .coin-counter-pill,
+  .star-counter-pill {
+    font-size: 0.9rem;
+    padding: 3px 8px;
+    gap: 4px;
+  }
+
+  .header-right {
+    gap: 6px;
+  }
+
+  .header-right .kid-btn {
+    font-size: 0.82rem;
+    padding: 5px 9px;
+    border-radius: 14px;
+  }
+
+  /* 精簡頂部歡迎橫幅為單行膠囊，釋放 3D 畫面 */
+  .hub-welcome-banner {
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 6px) !important;
+    padding: 5px 12px !important;
+    gap: 8px !important;
+    border-width: 2px !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+
+  .guga-banner-avatar {
+    width: 26px !important;
+    height: 26px !important;
+  }
+
+  .hub-welcome-banner h2 {
+    font-size: 0.88rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .hub-welcome-banner p {
+    display: none !important;
+  }
+
+  .island-floating-card {
+    top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 8px) !important;
+    left: max(10px, env(safe-area-inset-left, 0px)) !important;
+  }
+
+  .floating-card-header {
+    padding: 6px 10px !important;
+  }
+
+  .floating-card-title {
+    font-size: 0.86rem !important;
+  }
+
+  /* 四大學科卡片在手機直式改為整齊 2x2 網格 */
+  .hub-portals-quickbar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 8px !important;
+  }
+
+  .hub-quick-portal-btn {
+    padding: 8px 10px !important;
+    border-radius: 16px !important;
+    border-width: 2.5px !important;
+    justify-content: flex-start !important;
+  }
+
+  .hub-quick-portal-btn .p-icon {
+    font-size: 1.35rem !important;
+  }
+
+  .hub-quick-portal-btn .p-title {
+    font-size: 0.88rem !important;
+  }
+
+  /* 伴學咕嘎與觸控搖桿置於 2x2 學科卡上方兩側，互不重疊 */
+  #guga-companion-widget {
+    width: 58px !important;
+    right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(122px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .mobile-joystick-pad {
+    width: 84px;
+    height: 84px;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-joystick-knob {
+    width: 38px;
+    height: 38px;
+    font-size: 1.15rem;
+  }
+
+  /* 登車氣泡與碼頭按鈕避開底部 2x2 網格 */
+  .ride-boarding-bubble {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
+    width: calc(100vw - 20px) !important;
+    padding: 10px 12px !important;
+    border-radius: 20px !important;
+  }
+
+  .boarding-ride-name {
+    font-size: 1rem !important;
+  }
+
+  .boarding-ride-desc {
+    font-size: 0.78rem !important;
+  }
+
+  .boarding-action-btn {
+    padding: 7px 11px !important;
+    font-size: 0.82rem !important;
+  }
+
+  #dock-prompt {
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #dock-prompt .dock-action-btn {
+    font-size: 0.92rem !important;
+    padding: 9px 16px !important;
+  }
+
+  /* 遊樂設施搭乘 HUD 在手機上精簡排列 */
+  #ride-hud-overlay .ride-hud-top-bar {
+    max-width: calc(100vw - 16px) !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 6px 10px !important;
+    border-radius: 18px !important;
+  }
+
+  #ride-hud-overlay .ride-hud-title {
+    font-size: 0.94rem !important;
+  }
+
+  #ride-hud-overlay .kid-btn {
+    font-size: 0.8rem !important;
+    padding: 5px 10px !important;
+  }
+
+  .virtual-wheel-pad {
+    width: 96px !important;
+    height: 96px !important;
+    left: 14px !important;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* 學科沉浸面板與手寫畫布自適應手機寬度 */
+  #subject-overlay {
+    padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #subject-content-box {
+    padding: 12px !important;
+    border-radius: 18px !important;
+    border-width: 3px !important;
+  }
+
+  .stroke-practice-canvas {
+    width: min(280px, 76vw) !important;
+    height: min(280px, 76vw) !important;
+  }
+
+  .nautical-chart-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .sailing-hud-card {
+    width: calc(100vw - 24px) !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding: 12px 14px !important;
+  }
+}
+
+/* 極窄手機 (<= 420px)：隱藏頂部大標題文字，保留咕嘎頭像與功能列空間 */
+@media (max-width: 420px) {
+  .app-title-group {
+    display: none;
+  }
+}
+
+/* ---------- 4. 手機橫式 (矮寬螢幕 max-height: 500px) ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --header-h: 48px;
+  }
+
+  .main-header {
+    border-bottom-width: 2.5px;
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .header-guga-icon {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .app-title-group h1 {
+    font-size: 0.92rem;
+  }
+
+  .current-sub-indicator {
+    display: none;
+  }
+
+  .coin-counter-pill,
+  .star-counter-pill {
+    font-size: 0.86rem;
+    padding: 2px 8px;
+  }
+
+  .header-right .kid-btn {
+    font-size: 0.8rem;
+    padding: 4px 8px;
+  }
+
+  /* 橫式矮螢幕隱藏頂部大橫幅，完整露出 3D 島嶼與遊樂設施 */
+  .hub-welcome-banner {
+    display: none !important;
+  }
+
+  .island-floating-card {
+    top: calc(var(--header-h) + 6px) !important;
+    left: max(10px, env(safe-area-inset-left, 0px)) !important;
+  }
+
+  .hub-portals-quickbar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    right: 76px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 6px !important;
+  }
+
+  .hub-quick-portal-btn {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding: 6px 8px !important;
+    border-radius: 14px !important;
+  }
+
+  .hub-quick-portal-btn .p-icon {
+    font-size: 1.2rem !important;
+  }
+
+  .hub-quick-portal-btn .p-title {
+    font-size: 0.82rem !important;
+  }
+
+  .hub-quick-portal-btn .p-desc {
+    display: none !important;
+  }
+
+  #guga-companion-widget {
+    width: 52px !important;
+    right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .mobile-joystick-pad {
+    width: 76px;
+    height: 76px;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-joystick-knob {
+    width: 34px;
+    height: 34px;
+    font-size: 1.05rem;
+  }
+
+  .ride-boarding-bubble {
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 8px 12px !important;
+  }
+
+  /* 橫式衣櫥改回右側精簡面板，左側保留 3D 咕嘎 */
+  .closet-360-overlay {
+    flex-direction: row !important;
+    justify-content: flex-end !important;
+    align-items: stretch !important;
+    padding: 6px 10px !important;
+  }
+
+  .closet-side-panel {
+    width: min(320px, 48vw) !important;
+    max-height: calc(100dvh - var(--header-h) - 12px) !important;
+    border-radius: 20px !important;
+  }
+
+  #subject-content-box {
+    max-height: calc(100dvh - var(--header-h) - 12px) !important;
+    padding: 10px 14px !important;
+  }
 }

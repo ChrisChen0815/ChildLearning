@@ -26,6 +26,13 @@ class StrokeEngine {
     this.resizeCanvas();
     this.initEvents();
     this.startParticleLoop();
+    this._onResize = () => {
+      if (this.canvas && document.body.contains(this.canvas)) {
+        this.resizeCanvas();
+      }
+    };
+    window.addEventListener('resize', this._onResize);
+    window.addEventListener('orientationchange', this._onResize);
   }
 
   resizeCanvas() {
